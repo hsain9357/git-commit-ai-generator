@@ -2,7 +2,7 @@
 
 # Configuration
 CONFIG_FILE="$HOME/.gemini_git_key"
-MODEL="gemini-2.0-flash"
+MODEL="gemini-3-flash-preview"
 
 # Check if Gemini API Key exists
 if [ ! -f "$CONFIG_FILE" ]; then
