@@ -30,12 +30,23 @@ fi
 echo "Generating commit message..."
 
 # Construct the prompt
-PROMPT="Generate a git commit message based on the following diff. 
-Follow this format:
-type(scope): summary
+PROMPT="Analyze the provided git diff and generate a professional commit message.
 
-- Bullet points explaining changes
-- Use backticks for file names or code symbols
+Guidelines:
+1. Use the Conventional Commits format: <type>(<scope>): <summary>
+2. Choose the most appropriate type:
+   - feat: A new feature
+   - fix: A bug fix
+   - refactor: Code change that neither fixes a bug nor adds a feature
+   - docs: Documentation changes
+   - style: Formatting, missing semi colons, etc; no code change
+   - perf: Code change that improves performance
+   - test: Adding missing tests or correcting existing tests
+   - chore: Updating build tasks, package manager configs, etc.
+3. Scope should be a brief noun describing the section of the codebase (e.g., checkout, api, auth).
+4. Summary should be in present tense, lowercase, and no period at the end.
+5. Provide a detailed body using bullet points to explain 'what' and 'why' behind the changes.
+6. Use backticks for file names, variable names, or code symbols.
 
 Example:
 feat(checkout): add support for existing orders and payment resumption
