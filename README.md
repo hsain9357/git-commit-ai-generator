@@ -1,20 +1,23 @@
 # Git AI Commit Generator
 
-An AI-powered shell script that generates professional, structured git commit messages based on your staged changes using the latest Gemini models.
+An AI-powered shell script that generates professional, structured git commit messages based on your staged changes. Supports Gemini and DeepSeek.
 
 ## Features
 
 - **Automated Summaries**: Generates concise headers and detailed bullet points.
 - **Conventional Commits**: Automatically detects and applies types like `feat`, `fix`, `refactor`, `chore`, etc.
 - **Smart Context**: Analyzes `git diff --cached` to understand exactly what you changed.
-- **Secure Key Storage**: Saves your Gemini API key locally in `~/.gemini_git_key`.
+- **Multiple AI Providers**: Supports Google Gemini and DeepSeek.
+- **Secure Key Storage**: Saves your API key locally with restricted permissions.
 
 ## Prerequisites
 
 - `git`
 - `curl`
 - `jq` (for JSON parsing)
-- A [Gemini API Key](https://aistudio.google.com/app/apikey)
+- An API key for your chosen provider:
+  - [Gemini API Key](https://aistudio.google.com/app/apikey)
+  - [DeepSeek API Key](https://platform.deepseek.com/api_keys)
 
 ## Installation
 
@@ -26,9 +29,27 @@ An AI-powered shell script that generates professional, structured git commit me
    ```
    *This installs the command as `git-ai` in your `/usr/local/bin`.*
 
+## Provider Selection
+
+Default provider is **Gemini**. Switch providers using one of these methods:
+
+1. **Persistent switch** (saves to `~/.git-ai-provider`):
+   ```bash
+   git-ai --set-provider deepseek
+   git-ai --set-provider gemini
+   ```
+
+2. **Environment variable** (temporary, overrides config):
+   ```bash
+   export GIT_AI_PROVIDER=deepseek
+   git-ai
+   ```
+
+Each provider stores its API key in a separate file (`~/.gemini_git_key`, `~/.deepseek_git_key`) and prompts you on first use.
+
 ## Uninstallation
 
-To remove the tool and optionally delete your API key:
+To remove the tool and optionally delete your API keys:
 ```bash
 chmod +x uninstall.sh
 ./uninstall.sh
@@ -60,4 +81,10 @@ feat(auth): implement jwt token refresh logic
 
 ## Configuration
 
-The API key is stored in `~/.gemini_git_key`. To change your key, simply edit or delete that file.
+- **Provider**: Stored in `~/.git-ai-provider` (set via `git-ai --set-provider`).
+- **Gemini API key**: Stored in `~/.gemini_git_key`.
+- **DeepSeek API key**: Stored in `~/.deepseek_git_key`.
+- **Gemini model**: Override with `GEMINI_MODEL` env var (default: `gemini-3-flash-preview`).
+- **DeepSeek model**: Override with `DEEPSEEK_MODEL` env var (default: `deepseek-chat`).
+
+To change an API key, simply edit or delete the corresponding file.

@@ -1,13 +1,50 @@
 #!/bin/bash
 
 # Configuration
-CONFIG_FILE="$HOME/.gemini_git_key"
-MODEL="gemini-3-flash-preview"
+GEMINI_CONFIG_FILE="$HOME/.gemini_git_key"
+DEEPSEEK_CONFIG_FILE="$HOME/.deepseek_git_key"
+PROVIDER_CONFIG="$HOME/.git-ai-provider"
 
-# Check if Gemini API Key exists
+# Parse --set-provider / -s argument
+if [ "$1" == "--set-provider" ] || [ "$1" == "-s" ]; then
+    if [ -z "$2" ] || { [ "$2" != "gemini" ] && [ "$2" != "deepseek" ]; }; then
+        echo "Usage: git-ai [--set-provider|-s] [gemini|deepseek]"
+        exit 1
+    fi
+    echo "$2" > "$PROVIDER_CONFIG"
+    echo "Provider set to '$2'"
+    exit 0
+fi
+
+# Determine provider (env var takes precedence, then config file, default gemini)
+if [ -n "$GIT_AI_PROVIDER" ]; then
+    PROVIDER="$GIT_AI_PROVIDER"
+elif [ -f "$PROVIDER_CONFIG" ]; then
+    PROVIDER=$(cat "$PROVIDER_CONFIG")
+else
+    PROVIDER="gemini"
+fi
+
+# Provider-specific setup
+case "$PROVIDER" in
+    gemini)
+        CONFIG_FILE="$GEMINI_CONFIG_FILE"
+        MODEL="${GEMINI_MODEL:-gemini-3-flash-preview}"
+        ;;
+    deepseek)
+        CONFIG_FILE="$DEEPSEEK_CONFIG_FILE"
+        MODEL="${DEEPSEEK_MODEL:-deepseek-chat}"
+        ;;
+    *)
+        echo "Error: Unknown provider '$PROVIDER'. Supported: gemini, deepseek"
+        exit 1
+        ;;
+esac
+
+# Check if API key exists
 if [ ! -f "$CONFIG_FILE" ]; then
-    echo "Gemini API key not found."
-    read -p "Please enter your Gemini API key: " API_KEY
+    echo "API key not found for provider '$PROVIDER'."
+    read -p "Please enter your $PROVIDER API key: " API_KEY
     if [ -z "$API_KEY" ]; then
         echo "Error: API key is required."
         exit 1
@@ -57,19 +94,34 @@ feat(checkout): add support for existing orders and payment resumption
 Diff:
 $DIFF"
 
-# Call Gemini API
-RESPONSE=$(curl -s -X POST "https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${API_KEY}" \
-    -H "Content-Type: application/json" \
-    -d "{
-        \"contents\": [{
-            \"parts\": [{
-                \"text\": $(echo "$PROMPT" | jq -Rs .)
-            }]
-        }]
-    }")
-
-# Extract the message using jq
-COMMIT_MSG=$(echo "$RESPONSE" | jq -r '.candidates[0].content.parts[0].text' | sed 's/```//g')
+# Call the appropriate API
+case "$PROVIDER" in
+    gemini)
+        RESPONSE=$(curl -s -X POST "https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${API_KEY}" \
+            -H "Content-Type: application/json" \
+            -d "{
+                \"contents\": [{
+                    \"parts\": [{
+                        \"text\": $(echo "$PROMPT" | jq -Rs .)
+                    }]
+                }]
+            }")
+        COMMIT_MSG=$(echo "$RESPONSE" | jq -r '.candidates[0].content.parts[0].text' | sed 's/```//g')
+        ;;
+    deepseek)
+        RESPONSE=$(curl -s -X POST "https://api.deepseek.com/v1/chat/completions" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $API_KEY" \
+            -d "{
+                \"model\": \"$MODEL\",
+                \"messages\": [{
+                    \"role\": \"user\",
+                    \"content\": $(echo "$PROMPT" | jq -Rs .)
+                }]
+            }")
+        COMMIT_MSG=$(echo "$RESPONSE" | jq -r '.choices[0].message.content' | sed 's/```//g')
+        ;;
+esac
 
 if [ "$COMMIT_MSG" == "null" ] || [ -z "$COMMIT_MSG" ]; then
     echo "Error: Failed to generate message."

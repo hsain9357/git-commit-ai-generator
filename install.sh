@@ -28,7 +28,12 @@ chmod +x "$SCRIPT_NAME"
 echo "Moving script to $INSTALL_DIR/$INSTALL_NAME (may require sudo)..."
 if sudo cp "$SCRIPT_NAME" "$INSTALL_DIR/$INSTALL_NAME"; then
     echo "Successfully installed! You can now use '$INSTALL_NAME' from any git repository."
-    echo "First time usage will prompt for your Gemini API Key."
+    echo ""
+    echo "Supported providers: gemini (default), deepseek"
+    echo "  - Switch with: git-ai --set-provider [gemini|deepseek]"
+    echo "  - Or set: export GIT_AI_PROVIDER=deepseek"
+    echo ""
+    echo "First time usage will prompt for your API key."
 else
     echo "Failed to install to $INSTALL_DIR. Please check permissions."
     exit 1

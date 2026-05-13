@@ -3,7 +3,6 @@
 # Configuration
 INSTALL_NAME="git-ai"
 INSTALL_DIR="/usr/local/bin"
-CONFIG_FILE="$HOME/.gemini_git_key"
 
 echo "Uninstalling $INSTALL_NAME..."
 
@@ -19,15 +18,24 @@ else
     echo "Command '$INSTALL_NAME' not found in $INSTALL_DIR."
 fi
 
-# Optional: Remove API key
-if [ -f "$CONFIG_FILE" ]; then
-    read -p "Do you also want to remove your stored Gemini API key? ($CONFIG_FILE) (y/n): " REMOVE_KEY
-    if [[ "$REMOVE_KEY" =~ ^[Yy]$ ]]; then
-        rm "$CONFIG_FILE"
-        echo "API key removed."
-    else
-        echo "API key preserved at $CONFIG_FILE."
-    fi
+# Remove provider config
+PROVIDER_CONFIG="$HOME/.git-ai-provider"
+if [ -f "$PROVIDER_CONFIG" ]; then
+    rm "$PROVIDER_CONFIG"
+    echo "Provider config removed."
 fi
+
+# Remove API key files
+for key_file in "$HOME/.gemini_git_key" "$HOME/.deepseek_git_key"; do
+    if [ -f "$key_file" ]; then
+        read -p "Do you also want to remove your stored API key ($key_file)? (y/n): " REMOVE_KEY
+        if [[ "$REMOVE_KEY" =~ ^[Yy]$ ]]; then
+            rm "$key_file"
+            echo "API key removed: $key_file"
+        else
+            echo "API key preserved at $key_file."
+        fi
+    fi
+done
 
 echo "Uninstallation complete."
