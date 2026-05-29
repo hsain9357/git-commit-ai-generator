@@ -5,16 +5,28 @@ GEMINI_CONFIG_FILE="$HOME/.gemini_git_key"
 DEEPSEEK_CONFIG_FILE="$HOME/.deepseek_git_key"
 PROVIDER_CONFIG="$HOME/.git-ai-provider"
 
-# Parse --set-provider / -s argument
-if [ "$1" == "--set-provider" ] || [ "$1" == "-s" ]; then
-    if [ -z "$2" ] || { [ "$2" != "gemini" ] && [ "$2" != "deepseek" ]; }; then
-        echo "Usage: git-ai [--set-provider|-s] [gemini|deepseek]"
-        exit 1
-    fi
-    echo "$2" > "$PROVIDER_CONFIG"
-    echo "Provider set to '$2'"
-    exit 0
-fi
+# Parse arguments
+YES=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --set-provider|-s)
+            if [ -z "$2" ] || { [ "$2" != "gemini" ] && [ "$2" != "deepseek" ]; }; then
+                echo "Usage: git-ai [--set-provider|-s] [gemini|deepseek] [--yes|-Y]"
+                exit 1
+            fi
+            echo "$2" > "$PROVIDER_CONFIG"
+            echo "Provider set to '$2'"
+            exit 0
+            ;;
+        --yes|-Y)
+            YES=1
+            shift
+            ;;
+        *)
+            shift
+            ;;
+    esac
+done
 
 # Determine provider (env var takes precedence, then config file, default gemini)
 if [ -n "$GIT_AI_PROVIDER" ]; then
@@ -134,9 +146,13 @@ echo "----------------------------------------"
 echo "$COMMIT_MSG"
 echo "----------------------------------------"
 
-read -p "Apply this commit message? (y/n): " CONFIRM
-if [[ "$CONFIRM" =~ ^[Yy]$ ]]; then
+if [ "$YES" -eq 1 ]; then
     git commit -m "$COMMIT_MSG"
 else
-    echo "Commit aborted."
+    read -p "Apply this commit message? (y/n): " CONFIRM
+    if [[ "$CONFIRM" =~ ^[Yy]$ ]]; then
+        git commit -m "$COMMIT_MSG"
+    else
+        echo "Commit aborted."
+    fi
 fi
