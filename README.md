@@ -15,6 +15,7 @@ An AI-powered shell script that generates professional, structured git commit me
 - `git`
 - `curl`
 - `jq` (for JSON parsing)
+- `glow` (optional, but recommended — enables rendered markdown output in the terminal; falls back to plain text if absent)
 - An API key for your chosen provider:
   - [Gemini API Key](https://aistudio.google.com/app/apikey)
   - [DeepSeek API Key](https://platform.deepseek.com/api_keys)
@@ -67,7 +68,7 @@ chmod +x uninstall.sh
    git-ai
    ```
 
-3. **Review and Confirm**: The script will show you the proposed message. Type `y` to commit with that message or `n` to abort.
+3. **Review and Confirm**: The script will show you the proposed message rendered as markdown (if `glow` is installed). Type `y` to commit with that message or `n` to abort.
 
 ## Example Output
 
@@ -77,6 +78,30 @@ feat(auth): implement jwt token refresh logic
 - Added `RefreshToken` model to the database schema.
 - Created `refresh` endpoint in `AuthController` to handle token rotation.
 - Updated frontend `apiClient` to automatically retry requests on 401 errors.
+```
+
+## Markdown Rendering
+
+The AI's response is markdown, and by default it's rendered with color and formatting in the terminal. This requires [glow](https://github.com/charmbracelet/glow):
+
+- **Arch**: `sudo pacman -S glow`
+- **Debian/Ubuntu**: `sudo apt install glow`
+- **macOS**: `brew install glow`
+- **Any**: follow the GitHub README installation instructions
+
+The `install.sh` script detects `glow` and offers to install it.
+
+Control rendering via the `GIT_AI_RENDER` environment variable:
+
+| Value     | Behavior                                   |
+|-----------|--------------------------------------------|
+| `auto`    | (default) use `glow` if available, else plain text |
+| `1`       | force rendered markdown (errors if `glow` missing) |
+| `0`       | force plain-text output                    |
+
+Example:
+```bash
+GIT_AI_RENDER=plain git-ai
 ```
 
 ## Configuration

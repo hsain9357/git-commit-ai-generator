@@ -5,6 +5,10 @@ GEMINI_CONFIG_FILE="$HOME/.gemini_git_key"
 DEEPSEEK_CONFIG_FILE="$HOME/.deepseek_git_key"
 PROVIDER_CONFIG="$HOME/.git-ai-provider"
 
+# Markdown renderer preference
+# 1 = always render markdown (requires glow). 0 = plain text. auto = use glow if available.
+RENDER="${GIT_AI_RENDER:-auto}"
+
 # Parse arguments
 YES=0
 while [ $# -gt 0 ]; do
@@ -141,11 +145,38 @@ if [ "$COMMIT_MSG" == "null" ] || [ -z "$COMMIT_MSG" ]; then
     exit 1
 fi
 
+# Display the markdown commit message
+render_markdown() {
+    local msg="$1"
+
+    case "$RENDER" in
+        1|always|force)
+            render_with_glow "$msg"
+            [ "$?" -ne 0 ] && { echo "Error: glow not available. Install it or set GIT_AI_RENDER=auto/0."; exit 1; }
+            ;;
+        0|no|plain)
+            echo "$msg"
+            ;;
+        *)
+            # auto: use glow if available, else plain text
+            render_with_glow "$msg" || echo "$msg"
+            ;;
+    esac
+}
+
+render_with_glow() {
+    local msg="$1"
+    if command -v glow &> /dev/null; then
+        printf '%s\n' "$msg" | glow -
+        return 0
+    fi
+    return 1
+}
+
 echo -e "\nProposed Commit Message:\n"
 echo "----------------------------------------"
-echo "$COMMIT_MSG"
+render_markdown "$COMMIT_MSG"
 echo "----------------------------------------"
-
 if [ "$YES" -eq 1 ]; then
     git commit -m "$COMMIT_MSG"
 else

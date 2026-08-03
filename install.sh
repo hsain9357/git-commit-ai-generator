@@ -15,6 +15,30 @@ for cmd in curl jq git; do
     fi
 done
 
+# Check for glow (optional, for markdown rendering)
+if command -v glow &> /dev/null; then
+    echo "✓ glow found (markdown rendering enabled)"
+else
+    echo "Note: 'glow' is not installed. Commit messages will display as plain text."
+    echo "      Install it for rendered markdown output:"
+    echo "        - Arch:       sudo pacman -S glow"
+    echo "        - Debian/Ubuntu: sudo apt install glow  (or use a glown package)"
+    echo "        - macOS:      brew install glow"
+    echo "        - Other:      https://github.com/charmbracelet/glow"
+    read -p "Attempt to install glow now? (y/n): " INSTALL_GLOW
+    if [[ "$INSTALL_GLOW" =~ ^[Yy]$ ]]; then
+        if command -v apt-get &> /dev/null; then
+            sudo apt-get update && sudo apt-get install -y glow
+        elif command -v pacman &> /dev/null; then
+            sudo pacman -S --noconfirm glow
+        elif command -v brew &> /dev/null; then
+            brew install glow
+        else
+            echo "Unsupported package manager. Please install glow manually: https://github.com/charmbracelet/glow"
+        fi
+    fi
+fi
+
 # Check if script exists
 if [ ! -f "$SCRIPT_NAME" ]; then
     echo "Error: $SCRIPT_NAME not found in current directory."
