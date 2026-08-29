@@ -1,13 +1,13 @@
 # Git AI Commit Generator
 
-An AI-powered shell script that generates professional, structured git commit messages based on your staged changes. Supports Gemini and DeepSeek.
+An AI-powered shell script that generates professional, structured git commit messages based on your staged changes. Supports Gemini, DeepSeek, and any OpenAI-compatible custom endpoint.
 
 ## Features
 
 - **Automated Summaries**: Generates concise headers and detailed bullet points.
 - **Conventional Commits**: Automatically detects and applies types like `feat`, `fix`, `refactor`, `chore`, etc.
 - **Smart Context**: Analyzes `git diff --cached` to understand exactly what you changed.
-- **Multiple AI Providers**: Supports Google Gemini and DeepSeek.
+- **Multiple AI Providers**: Supports Google Gemini, DeepSeek, and custom OpenAI-compatible endpoints.
 - **Secure Key Storage**: Saves your API key locally with restricted permissions.
 
 ## Prerequisites
@@ -38,6 +38,8 @@ Default provider is **Gemini**. Switch providers using one of these methods:
    ```bash
    git-ai --set-provider deepseek
    git-ai --set-provider gemini
+   git-ai --set-provider custom
+   git-ai --set-provider openrouter
    ```
 
 2. **Environment variable** (temporary, overrides config):
@@ -46,7 +48,31 @@ Default provider is **Gemini**. Switch providers using one of these methods:
    git-ai
    ```
 
-Each provider stores its API key in a separate file (`~/.gemini_git_key`, `~/.deepseek_git_key`) and prompts you on first use.
+Each provider stores its API key in a separate file (`~/.gemini_git_key`, `~/.deepseek_git_key`, `~/.openrouter_git_key`) and prompts you on first use.
+
+### OpenRouter Provider
+
+The `openrouter` provider talks to OpenRouter's API. The default model is `deepseek/deepseek-v4-flash` (overridable via `OPENROUTER_MODEL`). Get a key at [openrouter.ai/keys](https://openrouter.ai/keys).
+
+### Custom (OpenAI-compatible) Provider
+
+The `custom` provider lets you point the tool at any OpenAI-compatible chat completions API (Ollama, LM Studio, OpenRouter, local servers, etc.). Configure the base URL, API key, and model:
+
+```bash
+# Set config values persistently (stored in ~/.git-ai-custom)
+git-ai --set-provider custom
+git-ai --set-base-url http://localhost:11434/v1
+git-ai --set-api-key your-key
+git-ai --set-model llama3
+
+# Or override per-call with env vars (takes precedence over persisted config)
+export GIT_AI_CUSTOM_BASE_URL=http://localhost:11434/v1
+export GIT_AI_CUSTOM_API_KEY=your-key
+export GIT_AI_CUSTOM_MODEL=llama3
+git-ai
+```
+
+The base URL can include or omit the `/chat/completions` suffix; the script appends it as needed.
 
 ## Uninstallation
 
@@ -111,5 +137,8 @@ GIT_AI_RENDER=plain git-ai
 - **DeepSeek API key**: Stored in `~/.deepseek_git_key`.
 - **Gemini model**: Override with `GEMINI_MODEL` env var (default: `gemini-3-flash-preview`).
 - **DeepSeek model**: Override with `DEEPSEEK_MODEL` env var (default: `deepseek-chat`).
+- **OpenRouter API key**: Stored in `~/.openrouter_git_key`.
+- **OpenRouter model**: Override with `OPENROUTER_MODEL` env var (default: `deepseek/deepseek-v4-flash`).
+- **Custom provider**: Base URL, API key, and model stored in `~/.git-ai-custom`. Override with `GIT_AI_CUSTOM_BASE_URL`, `GIT_AI_CUSTOM_API_KEY`, `GIT_AI_CUSTOM_MODEL` env vars.
 
 To change an API key, simply edit or delete the corresponding file.

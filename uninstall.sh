@@ -20,13 +20,18 @@ fi
 
 # Remove provider config
 PROVIDER_CONFIG="$HOME/.git-ai-provider"
+CUSTOM_CONFIG_FILE="$HOME/.git-ai-custom"
 if [ -f "$PROVIDER_CONFIG" ]; then
     rm "$PROVIDER_CONFIG"
     echo "Provider config removed."
 fi
+if [ -f "$CUSTOM_CONFIG_FILE" ]; then
+    rm "$CUSTOM_CONFIG_FILE"
+    echo "Custom provider config removed."
+fi
 
 # Remove API key files
-for key_file in "$HOME/.gemini_git_key" "$HOME/.deepseek_git_key"; do
+for key_file in "$HOME/.gemini_git_key" "$HOME/.deepseek_git_key" "$HOME/.openrouter_git_key"; do
     if [ -f "$key_file" ]; then
         read -p "Do you also want to remove your stored API key ($key_file)? (y/n): " REMOVE_KEY
         if [[ "$REMOVE_KEY" =~ ^[Yy]$ ]]; then

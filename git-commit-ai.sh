@@ -3,7 +3,38 @@
 # Configuration
 GEMINI_CONFIG_FILE="$HOME/.gemini_git_key"
 DEEPSEEK_CONFIG_FILE="$HOME/.deepseek_git_key"
+CUSTOM_CONFIG_FILE="$HOME/.git-ai-custom"
+OPENROUTER_CONFIG_FILE="$HOME/.openrouter_git_key"
 PROVIDER_CONFIG="$HOME/.git-ai-provider"
+
+# Custom provider config keys (persisted in $CUSTOM_CONFIG_FILE)
+CUSTOM_BASE_URL=""
+CUSTOM_API_KEY=""
+CUSTOM_MODEL=""
+
+# Load custom provider config from key=value file if present
+if [ -f "$CUSTOM_CONFIG_FILE" ]; then
+    while IFS='=' read -r key value; do
+        case "$key" in
+            base_url) CUSTOM_BASE_URL="$value" ;;
+            api_key)  CUSTOM_API_KEY="$value" ;;
+            model)    CUSTOM_MODEL="$value" ;;
+        esac
+    done < "$CUSTOM_CONFIG_FILE"
+fi
+
+# Persist a single key=value pair into the custom config file
+set_custom_config() {
+    local key="$1" value="$2" tmp
+    tmp="$(mktemp)"
+    # Preserve existing keys, replacing/adding the target one
+    if [ -f "$CUSTOM_CONFIG_FILE" ]; then
+        grep -v "^${key}=" "$CUSTOM_CONFIG_FILE" > "$tmp" 2>/dev/null || true
+    fi
+    echo "${key}=${value}" >> "$tmp"
+    chmod 600 "$tmp"
+    mv "$tmp" "$CUSTOM_CONFIG_FILE"
+}
 
 # Markdown renderer preference
 # 1 = always render markdown (requires glow). 0 = plain text. auto = use glow if available.
@@ -14,12 +45,39 @@ YES=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --set-provider|-s)
-            if [ -z "$2" ] || { [ "$2" != "gemini" ] && [ "$2" != "deepseek" ]; }; then
-                echo "Usage: git-ai [--set-provider|-s] [gemini|deepseek] [--yes|-Y]"
+            if [ -z "$2" ] || { [ "$2" != "gemini" ] && [ "$2" != "deepseek" ] && [ "$2" != "custom" ] && [ "$2" != "openrouter" ]; }; then
+                echo "Usage: git-ai [--set-provider|-s] [gemini|deepseek|custom|openrouter] [--yes|-Y]"
                 exit 1
             fi
             echo "$2" > "$PROVIDER_CONFIG"
             echo "Provider set to '$2'"
+            exit 0
+            ;;
+        --set-base-url)
+            if [ -z "$2" ]; then
+                echo "Usage: git-ai --set-base-url <url>"
+                exit 1
+            fi
+            set_custom_config "base_url" "$2"
+            echo "Custom base URL set."
+            exit 0
+            ;;
+        --set-api-key)
+            if [ -z "$2" ]; then
+                echo "Usage: git-ai --set-api-key <key>"
+                exit 1
+            fi
+            set_custom_config "api_key" "$2"
+            echo "Custom API key set."
+            exit 0
+            ;;
+        --set-model)
+            if [ -z "$2" ]; then
+                echo "Usage: git-ai --set-model <model>"
+                exit 1
+            fi
+            set_custom_config "model" "$2"
+            echo "Custom model set."
             exit 0
             ;;
         --yes|-Y)
@@ -51,26 +109,58 @@ case "$PROVIDER" in
         CONFIG_FILE="$DEEPSEEK_CONFIG_FILE"
         MODEL="${DEEPSEEK_MODEL:-deepseek-chat}"
         ;;
+    custom)
+        CONFIG_FILE="$CUSTOM_CONFIG_FILE"
+        # Env vars take precedence, then persisted config
+        BASE_URL="${GIT_AI_CUSTOM_BASE_URL:-$CUSTOM_BASE_URL}"
+        MODEL="${GIT_AI_CUSTOM_MODEL:-$CUSTOM_MODEL}"
+        API_KEY="${GIT_AI_CUSTOM_API_KEY:-$CUSTOM_API_KEY}"
+        ;;
+    openrouter)
+        CONFIG_FILE="$OPENROUTER_CONFIG_FILE"
+        MODEL="${OPENROUTER_MODEL:-deepseek/deepseek-v4-flash}"
+        ;;
     *)
-        echo "Error: Unknown provider '$PROVIDER'. Supported: gemini, deepseek"
+        echo "Error: Unknown provider '$PROVIDER'. Supported: gemini, deepseek, custom, openrouter"
         exit 1
         ;;
 esac
 
-# Check if API key exists
-if [ ! -f "$CONFIG_FILE" ]; then
-    echo "API key not found for provider '$PROVIDER'."
-    read -p "Please enter your $PROVIDER API key: " API_KEY
+# Check if API key exists for custom provider
+if [ "$PROVIDER" == "custom" ]; then
     if [ -z "$API_KEY" ]; then
-        echo "Error: API key is required."
+        echo "API key not found for provider 'custom'."
+        read -p "Please enter your custom API key: " API_KEY
+        if [ -z "$API_KEY" ]; then
+            echo "Error: API key is required."
+            exit 1
+        fi
+        set_custom_config "api_key" "$API_KEY"
+        echo "API key saved to $CUSTOM_CONFIG_FILE"
+    fi
+    if [ -z "$BASE_URL" ]; then
+        echo "Error: custom provider requires a base URL. Set it with: git-ai --set-base-url <url>"
         exit 1
     fi
-    echo "$API_KEY" > "$CONFIG_FILE"
-    chmod 600 "$CONFIG_FILE"
-    echo "API key saved to $CONFIG_FILE"
+    if [ -z "$MODEL" ]; then
+        echo "Error: custom provider requires a model. Set it with: git-ai --set-model <model>"
+        exit 1
+    fi
+else
+    # Check if API key exists for built-in providers
+    if [ ! -f "$CONFIG_FILE" ]; then
+        echo "API key not found for provider '$PROVIDER'."
+        read -p "Please enter your $PROVIDER API key: " API_KEY
+        if [ -z "$API_KEY" ]; then
+            echo "Error: API key is required."
+            exit 1
+        fi
+        echo "$API_KEY" > "$CONFIG_FILE"
+        chmod 600 "$CONFIG_FILE"
+        echo "API key saved to $CONFIG_FILE"
+    fi
+    API_KEY=$(cat "$CONFIG_FILE")
 fi
-
-API_KEY=$(cat "$CONFIG_FILE")
 
 # Get staged changes
 DIFF=$(git diff --cached)
@@ -126,6 +216,32 @@ case "$PROVIDER" in
         ;;
     deepseek)
         RESPONSE=$(curl -s -X POST "https://api.deepseek.com/v1/chat/completions" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $API_KEY" \
+            -d "{
+                \"model\": \"$MODEL\",
+                \"messages\": [{
+                    \"role\": \"user\",
+                    \"content\": $(echo "$PROMPT" | jq -Rs .)
+                }]
+            }")
+        COMMIT_MSG=$(echo "$RESPONSE" | jq -r '.choices[0].message.content' | sed 's/```//g')
+        ;;
+    openrouter)
+        RESPONSE=$(curl -s -X POST "https://openrouter.ai/api/v1/chat/completions" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $API_KEY" \
+            -d "{
+                \"model\": \"$MODEL\",
+                \"messages\": [{
+                    \"role\": \"user\",
+                    \"content\": $(echo "$PROMPT" | jq -Rs .)
+                }]
+            }")
+        COMMIT_MSG=$(echo "$RESPONSE" | jq -r '.choices[0].message.content' | sed 's/```//g')
+        ;;
+    custom)
+        RESPONSE=$(curl -s -X POST "${BASE_URL%/}/chat/completions" \
             -H "Content-Type: application/json" \
             -H "Authorization: Bearer $API_KEY" \
             -d "{
